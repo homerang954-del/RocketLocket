@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Pad Link</title>
+<style>
+:root{--bg:#06080f;--card:#0d1426;--line:#22345e;--txt:#e8f0ff;--dim:#7d93bd;--red:#e4202c;--red2:#ff5a5a;--ok:#4dff9a;--blue:#2a7bff}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+html,body{margin:0;min-height:100%;background:radial-gradient(ellipse at 50% 0%,#17306a 0%,var(--bg) 60%);color:var(--txt);font-family:Arial,Helvetica,sans-serif}
+body{padding:14px;max-width:900px;margin:0 auto}
+h1{font:900 italic 24px Arial,sans-serif;letter-spacing:1px;margin:4px 0 2px}
+.sub{color:var(--dim);font-size:13px;margin-bottom:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+.card h2{font:900 italic 14px Arial,sans-serif;letter-spacing:2px;color:#9fc4ff;margin:0 0 10px}
+.status{font-size:14px;color:var(--dim);margin-top:6px}
+.status b{color:var(--txt)}
+.on{color:var(--ok)!important}
+.btn{font:900 italic 15px Arial,sans-serif;letter-spacing:1px;color:#fff;background:linear-gradient(180deg,#2a7bff,#0f3f9f);border:0;border-radius:10px;padding:14px 18px;cursor:pointer;margin:4px 6px 4px 0}
+.btn.red{background:linear-gradient(180deg,#ff3b44,#9c0a12)}
+input.code{font:900 22px monospace;letter-spacing:4px;text-transform:uppercase;width:170px;padding:10px;background:#0a1124;color:#fff;border:2px solid var(--line);border-radius:8px}
+.big{font:900 italic 42px monospace;letter-spacing:6px;color:#ffd24a;text-align:center;padding:10px 0}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+/* controller */
+#pad{position:relative;height:62vh;min-height:300px;margin-top:6px;user-select:none;-webkit-user-select:none}
+.body{position:absolute;inset:0;background:linear-gradient(180deg,#3a0a0e,#0d0d0f 45%,#040405);border-radius:24px 24px 60px 60px;opacity:.9;border-top:4px solid #ff2a2a;box-shadow:0 0 16px rgba(255,40,40,.45)}
+.stick{position:absolute;width:150px;height:150px;border-radius:50%;background:radial-gradient(circle at 50% 35%,#2b2b2e,#0a0a0b 72%);border:4px solid #d4141e;box-shadow:0 0 12px rgba(255,40,40,.45),inset 0 0 18px #000;animation:glow 2.6s ease-in-out infinite;touch-action:none}
+@keyframes glow{50%{box-shadow:0 0 24px rgba(255,40,40,.75),inset 0 0 18px #000}}
+.knob{position:absolute;left:50%;top:50%;width:62%;height:62%;margin:-31% 0 0 -31%;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff7070,#d1121c 55%,#5e0008);border:3px solid #111;box-shadow:0 6px 10px rgba(0,0,0,.6);pointer-events:none}
+#sL{left:4%;bottom:6%}#sR{right:4%;bottom:6%;width:120px;height:120px}
+.face{position:absolute;width:300px;height:300px;right:6%;top:22%}
+.fb{position:absolute;width:50px;height:50px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff5c5c,#c4101a 60%,#520006);border:3px solid #0b0b0b;display:flex;align-items:center;justify-content:center;font:900 italic 20px Arial;color:#fff;text-shadow:0 0 6px #000;opacity:.9;touch-action:none}
+.fb.on{transform:scale(.9);filter:brightness(1.6);box-shadow:0 0 22px #ff2a2a}
+.fb.s{width:50px;height:50px}
+#fY{left:125px;top:0}#fX{left:50px;top:70px}#fB{left:200px;top:70px}#fA{left:125px;top:140px}
+.stt{position:absolute;left:14px;top:10px;font:900 italic 12px monospace;color:#ffd0d0}
+/* receiver */
+.ring{position:relative;width:140px;height:140px;border-radius:50%;background:radial-gradient(circle at 50% 40%,#1a2750,#070b16 75%);border:3px solid var(--red);margin:0 auto}
+.rk{position:absolute;left:50%;top:50%;width:50px;height:50px;margin:-25px 0 0 -25px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff7070,#d1121c 55%,#5e0008);border:2px solid #111;transition:transform .03s linear}
+.rb{display:inline-block;min-width:74px;text-align:center;margin:4px;padding:10px 6px;border-radius:8px;background:#0a1124;border:1px solid var(--line);font:900 italic 14px Arial;color:var(--dim)}
+.rb.on{background:var(--red);color:#fff;border-color:var(--red2)}
+.log{font:12px/1.5 monospace;color:#b9d0ff;background:#050912;border-radius:8px;padding:8px;height:120px;overflow:auto;white-space:pre-wrap}
+.hint{font-size:12px;color:var(--dim);line-height:1.5;margin-top:8px}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<h1>PAD LINK</h1>
+<div class="sub">Two phones: one is the <b>receiver</b> (shows what it gets), one is the <b>controller</b> (its screen is a gamepad that sends its presses over the internet).</div>
+
+<!-- ROLE -->
+<div class="card" id="roleCard">
+  <h2>PICK A ROLE</h2>
+  <div class="row">
+    <button class="btn" id="goRecv">RECEIVER</button>
+    <button class="btn red" id="goCtrl">CONTROLLER</button>
+  </div>
+  <div class="hint">Open this page on both phones. Start the receiver first and copy its code into the controller.</div>
+</div>
+
+<!-- RECEIVER -->
+<div class="card hidden" id="recvCard">
+  <h2>RECEIVER</h2>
+  <div class="row"><button class="btn" id="createBtn">CREATE ROOM</button></div>
+  <div class="big" id="code">------</div>
+  <div class="status" id="rStatus">Tap CREATE ROOM, then type the code on the controller phone.</div>
+  <div class="row" style="margin-top:12px;align-items:flex-start;justify-content:space-around">
+    <div><div class="ring"><div class="rk" id="rkL"></div></div><div class="hint" style="text-align:center" id="rlL">Left stick</div></div>
+    <div><div class="ring"><div class="rk" id="rkR"></div></div><div class="hint" style="text-align:center" id="rlR">Right stick</div></div>
+  </div>
+  <div style="text-align:center;margin-top:8px">
+    <span class="rb" id="rb0">A</span><span class="rb" id="rb1">B</span><span class="rb" id="rb2">X</span><span class="rb" id="rb3">Y</span>
+  </div>
+  <div class="hint" id="rRate" style="text-align:center">packets: 0/s</div>
+  <div class="log" id="rLog"></div>
+  <div class="row"><button class="btn red" id="backR">BACK</button></div>
+</div>
+
+<!-- CONTROLLER -->
+<div class="card hidden" id="ctrlCard">
+  <h2>CONTROLLER</h2>
+  <div class="row">
+    <input class="code" id="joinCode" maxlength="7" placeholder="CODE" autocapitalize="characters">
+    <button class="btn" id="joinBtn">JOIN</button>
+  </div>
+  <div class="status" id="cStatus">Enter the receiver's code and tap JOIN.</div>
+  <div id="pad" class="hidden">
+    <div class="body"></div>
+    <div class="stt" id="stt">NOT SENDING</div>
+    <div class="stick" id="sL"><div class="knob" id="kL"></div></div>
+    <div class="stick" id="sR"><div class="knob" id="kR"></div></div>
+    <div class="face">
+      <div class="fb" id="fY">Y</div><div class="fb" id="fX">X</div><div class="fb" id="fB">B</div><div class="fb" id="fA">A</div>
+    </div>
+  </div>
+  <div class="row" style="margin-top:8px"><button class="btn red" id="backC">BACK</button></div>
+</div>
+
+<script>
+(function(){
+  const URL='wss://rocket-server-2rod.onrender.com';
+  const $=id=>document.getElementById(id);
+  let ws=null, role=null, sendTimer=null, rCount=0, rLast=0, rRate=0;
+  const pad={axes:[0,0,0,0],buttons:[0,0,0,0]};   // axes: lx, ly, rx, ry · buttons: A, B, X, Y
+
+  function show(id){['roleCard','recvCard','ctrlCard'].forEach(c=>$(c).classList.toggle('hidden',c!==id))}
+  function open(){
+    try{ws=new WebSocket(URL)}catch(e){return null}
+    return ws;
+  }
+  function closeAll(){
+    clearInterval(sendTimer);sendTimer=null;
+    if(ws){try{ws.close()}catch(e){}ws=null}
+  }
+  function rlog(t){const l=$('rLog');l.textContent=new Date().toLocaleTimeString()+'  '+t+'\n'+l.textContent;if(l.textContent.length>4000)l.textContent=l.textContent.slice(0,4000)}
+
+  // ---------- RECEIVER ----------
+  $('goRecv').onclick=()=>{role='recv';show('recvCard')};
+  $('backR').onclick=()=>{closeAll();show('roleCard')};
+  $('createBtn').onclick=()=>{
+    closeAll();
+    $('rStatus').textContent='Connecting to server...';
+    const s=open(); if(!s){$('rStatus').textContent='This browser cannot open a connection.';return}
+    ws=s;
+    s.onopen=()=>{s.send(JSON.stringify({type:'create'}))};
+    s.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}
+      if(m.type==='code'){$('code').textContent=m.code;$('rStatus').innerHTML='Waiting for the controller phone to join with this code...'}
+      if(m.type==='matched'){$('rStatus').innerHTML='<span class="on">Controller connected.</span>';rlog('controller joined')}
+      if(m.type==='state'&&m.data&&m.data.pad){onPad(m.data.pad)}
+      if(m.type==='left'){$('rStatus').textContent='Controller left.';rlog('controller left')}
+      if(m.type==='error'){$('rStatus').textContent=m.msg}
+    };
+    s.onclose=()=>{$('rStatus').textContent='Connection closed. Tap CREATE ROOM to try again.'};
+    s.onerror=()=>{$('rStatus').textContent='Could not reach the server. Wait 30 seconds (it may be waking up) and try again.'};
+    rCount=0;rLast=performance.now();
+    setInterval(()=>{const n=performance.now();rRate=Math.round(rCount*1000/(n-rLast));rCount=0;rLast=n;$('rRate').textContent='packets: '+rRate+'/s'},1000);
+  };
+
+  function onPad(p){
+    rCount++;
+    const a=p.axes,b=p.buttons;
+    const set=(el,v)=>{el.style.transform='translate('+(v[0]*55)+'px,'+(v[1]*55)+'px)'};
+    set($('rkL'),[a[0],a[1]]);set($('rkR'),[a[2],a[3]]);
+    $('rlL').textContent='Left '+a[0].toFixed(2)+', '+a[1].toFixed(2);
+    $('rlR').textContent='Right '+a[2].toFixed(2)+', '+a[3].toFixed(2);
+    ['A','B','X','Y'].forEach((n,i)=>{
+      const on=!!b[i];const el=$('rb'+i);
+      if(el.classList.contains('on')!==on){el.classList.toggle('on',on);rlog(n+(on?' pressed':' released'))}
+    });
+  }
+
+  // ---------- CONTROLLER ----------
+  $('goCtrl').onclick=()=>{role='ctrl';show('ctrlCard')};
+  $('backC').onclick=()=>{closeAll();show('roleCard')};
+  $('joinBtn').onclick=()=>{
+    const code=$('joinCode').value.trim().toUpperCase();
+    if(code.length<4){$('cStatus').textContent='Type the code from the receiver phone.';return}
+    closeAll();
+    $('cStatus').textContent='Connecting...';
+    const s=open(); if(!s){$('cStatus').textContent='This browser cannot open a connection.';return}
+    ws=s;
+    s.onopen=()=>{s.send(JSON.stringify({type:'join',code}))};
+    s.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}
+      if(m.type==='matched'){
+        $('cStatus').innerHTML='<span class="on">Connected. Use the pad below.</span>';
+        $('pad').classList.remove('hidden');
+        $('stt').textContent='SENDING';
+        startSending();
+      }
+      if(m.type==='error'){$('cStatus').textContent=m.msg}
+      if(m.type==='left'){$('cStatus').textContent='Receiver left.';stopSending()}
+    };
+    s.onclose=()=>{stopSending();$('cStatus').textContent='Connection closed.'};
+    s.onerror=()=>{$('cStatus').textContent='Could not reach the server. Wait 30 seconds and try again.'};
+  };
+  function startSending(){
+    clearInterval(sendTimer);
+    sendTimer=setInterval(()=>{
+      if(ws&&ws.readyState===1)ws.send(JSON.stringify({type:'state',data:{pad:{axes:pad.axes.map(v=>+v.toFixed(3)),buttons:pad.buttons.slice()}}}));
+    },33);
+  }
+  function stopSending(){clearInterval(sendTimer);sendTimer=null;$('stt').textContent='NOT SENDING'}
+
+  // virtual pad (same layout as the game's)
+  function stickBind(el,knob,ix,iy){
+    let pid=null,cx=0,cy=0,R=1;
+    const mv=e=>{if(e.pointerId!==pid)return;let dx=e.clientX-cx,dy=e.clientY-cy;const l=Math.hypot(dx,dy);if(l>R){dx*=R/l;dy*=R/l}
+      knob.style.transform='translate('+dx+'px,'+dy+'px)';
+      pad.axes[ix]=dx/R;pad.axes[iy]=dy/R;};
+    el.addEventListener('pointerdown',e=>{e.preventDefault();pid=e.pointerId;try{el.setPointerCapture(pid)}catch(_){}
+      const r=el.getBoundingClientRect();cx=r.left+r.width/2;cy=r.top+r.height/2;R=r.width*.36;mv(e)});
+    el.addEventListener('pointermove',mv);
+    const up=e=>{if(e.pointerId!==pid)return;pid=null;knob.style.transform='translate(0,0)';pad.axes[ix]=0;pad.axes[iy]=0};
+    el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);el.addEventListener('lostpointercapture',up);
+  }
+  stickBind($('sL'),$('kL'),0,1);
+  stickBind($('sR'),$('kR'),2,3);
+  function btn(el,idx){
+    const on=e=>{e.preventDefault();pad.buttons[idx]=1;el.classList.add('on');try{el.setPointerCapture(e.pointerId)}catch(_){}};
+    const off=()=>{pad.buttons[idx]=0;el.classList.remove('on')};
+    el.addEventListener('pointerdown',on);el.addEventListener('pointerup',off);el.addEventListener('pointercancel',off);el.addEventListener('lostpointercapture',off);
+  }
+  btn($('fA'),0);btn($('fB'),1);btn($('fX'),2);btn($('fY'),3);
+})();
+</script>
+</body>
+</html>
