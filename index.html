@@ -529,7 +529,7 @@ function stepCar(c,W,dt){
  const d0=arenaDist(p.x,p.y,p.z),n=arenaN(p.x,p.y,p.z,_n);
  const liftingOff=inp.boost&&c.boost>0&&F.dot(n)>0.12;
  const grounded=d0<RIDE+0.12&&U.dot(n)>0.45&&v.dot(n)<1.2&&c.noGround<=0&&(n.y>-0.2||v.len()>10)&&!liftingOff;
- const wasG=c.grounded;c.grounded=grounded;
+ const wasG=c.grounded;c.grounded=grounded;if(grounded)c.flipUsed=false;
  const bo=inp.boost&&c.boost>0;c.boosting=bo;
  if(grounded){
   if(!wasG&&W.onLand)W.onLand(c);
@@ -668,7 +668,7 @@ function carBall(c,W){
  const lr=dx*c.R.x+dy*c.R.y+dz*c.R.z,lu=dx*c.U.x+dy*c.U.y+dz*c.U.z,lf=dx*c.F.x+dy*c.F.y+dz*c.F.z;
  const ex=lr-clamp(lr,-HX,HX),ey=lu-clamp(lu,-HY,HY),ez=lf-clamp(lf,-HZ,HZ);
  const dist=Math.hypot(ex,ey,ez);if(dist>=BR)return;
- if(!c.grounded&&lu<-HY*.5)c.flipUsed=false;   // flip reset: the underside of the car touched the ball
+ if(!c.grounded&&lu<-HY*.15)c.flipUsed=false;   // flip reset: the underside of the car touched the ball (Rocket League rule)
  let nx,ny,nz;
  if(dist>1e-5){nx=(ex*c.R.x+ey*c.U.x+ez*c.F.x)/dist;ny=(ex*c.R.y+ey*c.U.y+ez*c.F.y)/dist;nz=(ex*c.R.z+ey*c.U.z+ez*c.F.z)/dist}
  else{const l=Math.hypot(dx,dy,dz)||1;nx=dx/l;ny=dy/l;nz=dz/l}
@@ -3116,7 +3116,7 @@ function buildOpts(){
   const r=document.createElement('div');r.className='row';const l=document.createElement('span');l.textContent=o[1];r.appendChild(l);
   if(o[2]==='pc'){const w=document.createElement('div');w.style.cssText='display:flex;gap:8px;flex-wrap:wrap';[['SHOW CODE',()=>openPadCode()],['STOP',()=>{stopPadLink();buildOpts();toast('Code connect stopped')}]].forEach(([lbl,fn])=>{const c=document.createElement('div');c.className='chip';c.textContent=lbl;c.onclick=fn;w.appendChild(c)});r.appendChild(w)}
   else if(o[2]==='lay'){const w=document.createElement('div');w.style.cssText='display:flex;gap:8px;flex-wrap:wrap';[['EDIT LAYOUT',openLayout],['RESET',resetLayout]].forEach(([lbl,fn])=>{const c=document.createElement('div');c.className='chip';c.textContent=lbl;c.onclick=fn;w.appendChild(c)});r.appendChild(w)}
-  else if(o[2]==='pad'){const w=document.createElement('div');w.style.cssText='display:flex;gap:8px;flex-wrap:wrap';[['buttons','Mobile buttons'],['virtual','Virtual gamepad'],['physical','Bluetooth gamepad'],['code','Code connect (phone pad)']].forEach(([v,lbl])=>{const c=document.createElement('div');c.className='chip'+(padMode()===v?' on':'');c.textContent=lbl;c.onclick=()=>{S.pad=v;applyS();save();buildOpts()};w.appendChild(c)});r.appendChild(w)}
+  else if(o[2]==='pad'){const w=document.createElement('div');w.style.cssText='display:flex;gap:8px;flex-wrap:wrap';[['buttons','Mobile buttons'],['virtual','Virtual gamepad'],['physical','Bluetooth gamepad'],['code','Code connect (phone pad)']].forEach(([v,lbl])=>{const c=document.createElement('div');c.className='chip'+(padMode()===v?' on':'');c.textContent=lbl;c.onclick=()=>{S.pad=v;applyS();save();buildOpts();if(v==='code')openPadCode()};w.appendChild(c)});r.appendChild(w)}
   else if(o[2]==='bool'){const t=document.createElement('div');t.className='tog'+(S[o[0]]?' on':'');t.onclick=()=>{S[o[0]]=!S[o[0]];t.classList.toggle('on',S[o[0]]);applyS();save()};r.appendChild(t)}
   else if(o[2]==='sel'){const s=document.createElement('select');o[3].forEach((x,i)=>{const op=document.createElement('option');op.value=i;op.textContent=x;s.appendChild(op)});s.value=S[o[0]];s.onchange=()=>{S[o[0]]=+s.value;applyS();save()};r.appendChild(s)}
   else{const w=document.createElement('div');w.style.cssText='display:flex;gap:8px;align-items:center';const inp=document.createElement('input');inp.type='range';inp.min=o[2];inp.max=o[3];inp.step=o[4];inp.value=S[o[0]];const v=document.createElement('span');v.style.cssText='min-width:42px;text-align:right';v.textContent=(+S[o[0]]).toFixed(o[4]<1?2:0);inp.oninput=()=>{S[o[0]]=+inp.value;v.textContent=(+inp.value).toFixed(o[4]<1?2:0);applyS()};inp.onchange=save;w.appendChild(inp);w.appendChild(v);r.appendChild(w)}
