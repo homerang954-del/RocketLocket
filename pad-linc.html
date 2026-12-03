@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Pad Link</title>
+<title>Pad Linc</title>
 <style>
 :root{--bg:#06080f;--card:#0d1426;--line:#22345e;--txt:#e8f0ff;--dim:#7d93bd;--red:#e4202c;--red2:#ff5a5a;--ok:#4dff9a;--blue:#2a7bff}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
@@ -50,28 +50,22 @@ textarea{width:100%;height:80px;font:12px monospace;background:#050912;color:#cf
 </style>
 </head>
 <body>
-<h1>PAD LINK</h1>
-<div class="sub">Turns this phone into a controller for the game on another phone. No server needed: you copy two short codes between the phones (or share them).</div>
+<h1>PAD LINC</h1>
+<div class="sub">Turns this phone into a controller for the game on another phone. Scan the code the game shows. No server and no typing.</div>
 
 <div class="card" id="stepA">
-  <h2>1. PASTE THE CODE FROM THE GAME PHONE</h2>
-  <div class="lbl">On the game phone: Options → Gamepad → Code connect → MAKE CODE, then send the code here.</div>
-  <textarea id="offerIn" placeholder="Paste the code here"></textarea>
-  <div><button class="pcBtn" id="makeReply">MAKE REPLY</button><button class="pcBtn" id="pasteBtn">PASTE</button></div>
+  <h2>CONNECT</h2>
+  <div class="lbl">On the game phone: Options → Gamepad → Code connect. It shows a code.</div>
+  <div class="lbl">1. Tap SCAN CODE here and point the camera at it.<br>2. This phone shows a reply code. On the game phone tap SCAN REPLY and scan it.</div>
+  <div class="row"><button class="pcBtn" id="scanBtn">SCAN CODE</button></div>
+  <div id="camBox" class="hidden" style="margin-top:10px"><video id="cam" playsinline muted style="width:100%;max-height:50vh;border-radius:10px;background:#000;object-fit:cover"></video><div class="row"><button class="pcBtn red" id="camStop">CANCEL</button></div></div>
+  <div id="reply" class="hidden" style="background:#fff;border-radius:10px;padding:8px;width:min(340px,90vw);margin:10px auto"></div>
   <div class="status" id="aSt"></div>
-</div>
-
-<div class="card hidden" id="stepB">
-  <h2>2. SEND THE REPLY BACK</h2>
-  <div class="lbl">Copy this reply code and paste it into the game phone (CONNECT).</div>
-  <textarea id="replyOut" readonly></textarea>
-  <div><button class="pcBtn" id="copyReply">COPY</button><button class="pcBtn" id="shareReply">SHARE</button></div>
-  <div class="status" id="bSt"></div>
 </div>
 
 <div id="pad" class="hidden">
   <div class="body"></div>
-  <div class="stt" id="stt">WAITING</div>
+  <div class="stt" id="stt">CONNECTED</div>
   <div class="stick" id="sL"><div class="knob" id="kL"></div></div>
   <div class="stick" id="sR"><div class="knob" id="kR"></div></div>
   <div class="face">
@@ -79,49 +73,74 @@ textarea{width:100%;height:80px;font:12px monospace;background:#050912;color:#cf
   </div>
 </div>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/2.0.4/qrcode.min.js"></script>
 <script>
 (function(){
-  const RTC_CFG={iceServers:[{urls:'stun:stun.l.google.com:19302'}]};
   const $=id=>document.getElementById(id);
   const pad={axes:[0,0,0,0],buttons:[0,0,0,0]};
-  let pc=null,dc=null,sendT=null;
-  const packSdp=d=>btoa(unescape(encodeURIComponent(JSON.stringify(d))));
-  const unpackSdp=t=>JSON.parse(decodeURIComponent(escape(atob(t.replace(/\s+/g,'')))));
+  let pc=null,dc=null,sendT=null,linked=false,camStop=null;
+  const setSt=t=>{$('aSt').innerHTML=t};
+  const B64=u=>{let s='';u.forEach(b=>s+=String.fromCharCode(b));return btoa(s)};
+  const UNB64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
+  async function zipText(t){const cs=new CompressionStream('deflate-raw');const w=cs.writable.getWriter();w.write(new TextEncoder().encode(t));w.close();return B64(new Uint8Array(await new Response(cs.readable).arrayBuffer()))}
+  async function unzipText(b){const ds=new DecompressionStream('deflate-raw');const w=ds.writable.getWriter();w.write(UNB64(b));w.close();return new Response(ds.readable).text()}
   function waitIce(p){return new Promise(res=>{if(p.iceGatheringState==='complete')return res();const done=()=>{if(p.iceGatheringState==='complete'){p.removeEventListener('icegatheringstatechange',done);res()}};p.addEventListener('icegatheringstatechange',done);setTimeout(res,3000)})}
+  function drawQr(el,text){const q=qrcode(0,'L');q.addData(text);q.make();el.innerHTML=q.createSvgTag(6,4);el.classList.remove('hidden')}
 
   function showPad(){
     $('pad').classList.remove('hidden');
-    $('stepA').classList.add('hidden');$('stepB').classList.add('hidden');
+    $('stepA').classList.add('hidden');
     $('stt').textContent='CONNECTED';
     if(sendT)clearInterval(sendT);
     sendT=setInterval(()=>{if(dc&&dc.readyState==='open')dc.send(JSON.stringify({axes:pad.axes.map(v=>+v.toFixed(3)),buttons:pad.buttons.slice()}))},33);
   }
   function attach(channel){
     dc=channel;
-    dc.onopen=()=>showPad();
-    dc.onclose=()=>{if(sendT)clearInterval(sendT);$('stt').textContent='DISCONNECTED';$('pad').classList.add('hidden');$('stepA').classList.remove('hidden');$('aSt').textContent='The game phone disconnected. Make a new reply to reconnect.'};
+    dc.onopen=()=>{linked=true;showPad()};
+    dc.onclose=()=>{linked=false;if(sendT)clearInterval(sendT);$('pad').classList.add('hidden');$('stepA').classList.remove('hidden');$('reply').classList.add('hidden');setSt('Disconnected. Tap SCAN CODE to connect again.')};
   }
-
-  $('makeReply').onclick=async()=>{
-    const t=$('offerIn').value.trim();
-    if(!t){$('aSt').textContent='Paste the code from the game phone first.';return}
-    $('aSt').textContent='Making reply...';
+  async function answer(offer){
+    if(pc)try{pc.close()}catch(e){}
+    pc=new RTCPeerConnection({iceServers:[]});
+    pc.ondatachannel=e=>attach(e.channel);
+    await pc.setRemoteDescription(offer);
+    await pc.setLocalDescription(await pc.createAnswer());
+    await waitIce(pc);
+    drawQr($('reply'),'P1:'+await zipText(JSON.stringify(pc.localDescription)));
+    setSt('Now tap SCAN REPLY on the game phone and scan the code above.');
+  }
+  function stopCam(){if(camStop)camStop();camStop=null;$('camBox').classList.add('hidden')}
+  $('camStop').onclick=()=>{stopCam();setSt('Cancelled. Tap SCAN CODE to try again.')};
+  $('scanBtn').onclick=async()=>{
+    if(!('BarcodeDetector' in window)){setSt('This browser cannot scan codes. Open this page in Chrome.');return}
+    if(!window.isSecureContext){setSt('Open this page over https (the GitHub Pages link) so the camera can start.');return}
     try{
-      if(pc)pc.close();
-      pc=new RTCPeerConnection(RTC_CFG);
-      pc.ondatachannel=e=>attach(e.channel);
-      await pc.setRemoteDescription(unpackSdp(t));
-      await pc.setLocalDescription(await pc.createAnswer());
-      await waitIce(pc);
-      $('replyOut').value=packSdp(pc.localDescription);
-      $('stepB').classList.remove('hidden');
-      $('bSt').textContent='Now copy this reply and paste it on the game phone.';
-      $('aSt').textContent='';
-    }catch(e){$('aSt').textContent='That code did not work. Make a new code on the game phone and try again.'}
+      const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+      const vid=$('cam');vid.srcObject=stream;await vid.play();
+      $('camBox').classList.remove('hidden');
+      setSt('Point the camera at the code on the game phone.');
+      const det=new BarcodeDetector({formats:['qr_code']});
+      let on=true;
+      camStop=()=>{on=false;stream.getTracks().forEach(t=>t.stop());vid.srcObject=null};
+      (async()=>{
+        while(on){
+          try{
+            const codes=await det.detect(vid);
+            for(const c of codes){
+              if(c.rawValue&&c.rawValue.startsWith('P1:')){
+                on=false;stopCam();
+                setSt('Code read. Making the reply...');
+                const offer=JSON.parse(await unzipText(c.rawValue.slice(3)));
+                await answer(offer);
+                return;
+              }
+            }
+          }catch(e){}
+          await new Promise(r=>setTimeout(r,150));
+        }
+      })();
+    }catch(e){setSt('Camera was not allowed: '+e.message)}
   };
-  $('pasteBtn').onclick=async()=>{try{$('offerIn').value=await navigator.clipboard.readText()}catch(e){$('aSt').textContent='Long-press the box and paste instead.'}};
-  $('copyReply').onclick=()=>{const t=$('replyOut').value;if(navigator.clipboard)navigator.clipboard.writeText(t).then(()=>$('bSt').textContent='Copied.',()=>{});else{$('replyOut').select();document.execCommand('copy')}};
-  $('shareReply').onclick=()=>{const t=$('replyOut').value;if(navigator.share)navigator.share({text:t}).catch(()=>{});else $('copyReply').click()};
 
   // virtual pad: left stick drives, right stick rolls, A jump, B boost, X drift, Y ball cam
   function stickBind(el,knob,ix,iy){

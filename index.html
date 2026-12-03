@@ -1854,84 +1854,105 @@ function openLayout(){
  $('leReset').onclick=()=>{if(S.lay)delete S.lay[m];save();resetLayoutInline(m);layoutTouch();ov.style.display='none';toast('Layout reset')};
 }
 addEventListener('resize',()=>applyLayout());
-// ---- code connect (no server): a WebRTC link made by copying two short codes between the phones ----
+// ---- code connect (no server): the two phones swap QR codes ----
 let PADNET=null,padCamDown=false;
-const RTC_CFG={iceServers:[{urls:'stun:stun.l.google.com:19302'}]};
+const RTC_CFG={iceServers:[]};   // same Wi-Fi only, so no STUN needed
 function codeState(){return (padMode()==='code'&&PADNET&&PADNET.pad&&performance.now()-PADNET.t<400)?PADNET.pad:null}
-function packSdp(d){return btoa(unescape(encodeURIComponent(JSON.stringify(d))))}
-function unpackSdp(t){return JSON.parse(decodeURIComponent(escape(atob(t.replace(/\s+/g,'')))))}
-function waitIce(pc){return new Promise(res=>{if(pc.iceGatheringState==='complete')return res();const done=()=>{if(pc.iceGatheringState==='complete'){pc.removeEventListener('icegatheringstatechange',done);res()}};pc.addEventListener('icegatheringstatechange',done);setTimeout(res,3000)})}
 function padUi(msg){const el=$('pcSt');if(el)el.innerHTML=msg}
-function stopPadLink(){
- if(PADNET){try{PADNET.dc&&PADNET.dc.close()}catch(e){}try{PADNET.pc&&PADNET.pc.close()}catch(e){}}
- PADNET=null;padCamDown=false;
+function loadScript(src){return new Promise((res,rej)=>{const sc=document.createElement('script');sc.src=src;sc.onload=res;sc.onerror=rej;document.head.appendChild(sc)})}
+async function ensureQr(){
+ if(window.qrcode)return;
+ try{await loadScript('https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/2.0.4/qrcode.min.js')}
+ catch(e){await loadScript('https://cdn.jsdelivr.net/npm/qrcode-generator@2.0.4/qrcode.js')}
 }
-async function makeCode(){
+function drawQr(el,text){const q=qrcode(0,'L');q.addData(text);q.make();el.innerHTML=q.createSvgTag(6,4)}
+const B64=u=>{let s='';u.forEach(b=>s+=String.fromCharCode(b));return btoa(s)};
+const UNB64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
+async function zipText(t){const cs=new CompressionStream('deflate-raw');const w=cs.writable.getWriter();w.write(new TextEncoder().encode(t));w.close();return B64(new Uint8Array(await new Response(cs.readable).arrayBuffer()))}
+async function unzipText(b){const ds=new DecompressionStream('deflate-raw');const w=ds.writable.getWriter();w.write(UNB64(b));w.close();return new Response(ds.readable).text()}
+function waitIce(pc){return new Promise(res=>{if(pc.iceGatheringState==='complete')return res();const done=()=>{if(pc.iceGatheringState==='complete'){pc.removeEventListener('icegatheringstatechange',done);res()}};pc.addEventListener('icegatheringstatechange',done);setTimeout(res,3000)})}
+// point the camera at a QR code; calls onText with the payload once it reads a P1: code
+async function scanQr(onText){
+ if(!('BarcodeDetector' in window))throw new Error('This browser cannot scan QR codes. Use Chrome.');
+ const vid=$('pcCam');
+ const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+ vid.srcObject=stream;await vid.play();
+ $('pcCamBox').style.display='block';
+ const det=new BarcodeDetector({formats:['qr_code']});
+ let on=true;
+ const stop=()=>{if(!on)return;on=false;stream.getTracks().forEach(t=>t.stop());vid.srcObject=null;$('pcCamBox').style.display='none'};
+ (async()=>{while(on){try{const codes=await det.detect(vid);for(const c of codes){if(c.rawValue&&c.rawValue.startsWith('P1:')){stop();onText(c.rawValue.slice(3));return}}}catch(e){}await new Promise(r=>setTimeout(r,150))}})();
+ return stop;
+}
+function stopPadLink(){
+ if(PADNET){if(PADNET.stop)PADNET.stop();try{PADNET.dc&&PADNET.dc.close()}catch(e){}try{PADNET.pc&&PADNET.pc.close()}catch(e){}}
+ PADNET=null;padCamDown=false;
+ const q=$('pcQr');if(q)q.innerHTML='';
+}
+function attachDc(dc){
+ dc.onopen=()=>{if(PADNET&&PADNET.dc===dc){PADNET.linked=true;if(PADNET.stop)PADNET.stop();padUi('<span class="on">Controller connected. Pick Code connect under Gamepad to play with it.</span>')}};
+ dc.onclose=()=>{if(PADNET&&PADNET.dc===dc){PADNET.linked=false;PADNET.pad=null;padUi('Controller disconnected. Tap NEW CODE to start again.')}};
+ dc.onmessage=e=>{try{const m=JSON.parse(e.data);if(PADNET&&PADNET.dc===dc&&m.axes){PADNET.pad=m;PADNET.t=performance.now()}}catch(x){}};
+}
+async function startCodeRoom(){
  stopPadLink();
+ PADNET={pc:null,dc:null,linked:false,pad:null,t:0,stop:null};
  const pc=new RTCPeerConnection(RTC_CFG);
  const dc=pc.createDataChannel('pad',{ordered:false,maxRetransmits:0});
- PADNET={pc,dc,linked:false,pad:null,t:0};
- dc.onopen=()=>{if(PADNET&&PADNET.dc===dc){PADNET.linked=true;padUi('<span class="on">Controller connected. Pick Code connect under Gamepad to play with it.</span>')}};
- dc.onclose=()=>{if(PADNET&&PADNET.dc===dc){PADNET.linked=false;PADNET.pad=null;padUi('Controller disconnected.')}};
- dc.onmessage=e=>{try{const m=JSON.parse(e.data);if(PADNET&&PADNET.dc===dc&&m.axes){PADNET.pad=m;PADNET.t=performance.now()}}catch(x){}};
- await pc.setLocalDescription(await pc.createOffer());
- await waitIce(pc);
- return packSdp(pc.localDescription);
+ PADNET.pc=pc;PADNET.dc=dc;attachDc(dc);
+ try{
+  padUi('Making your code...');
+  await ensureQr();
+  await pc.setLocalDescription(await pc.createOffer());
+  await waitIce(pc);
+  drawQr($('pcQr'),'P1:'+await zipText(JSON.stringify(pc.localDescription)));
+  padUi('On the controller phone, open pad-linc.html and tap SCAN CODE. Then tap SCAN REPLY here and scan its code.');
+ }catch(e){padUi('Could not make the code: '+e.message)}
 }
-async function acceptReply(text){
- if(!PADNET||!PADNET.pc)throw new Error('no code');
- await PADNET.pc.setRemoteDescription(unpackSdp(text));
-}
-function copyText(t){
- const done=()=>toast('Copied');
- if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(done,()=>{})}
- else{const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');done()}catch(e){}ta.remove()}
+function scanReply(){
+ if(!PADNET||!PADNET.pc){startCodeRoom();return}
+ if(PADNET.linked)return;
+ scanQr(async t=>{
+  try{const ans=JSON.parse(await unzipText(t));await PADNET.pc.setRemoteDescription(ans);padUi('Reply scanned. Connecting...')}
+  catch(e){padUi('That was not a reply code. Tap SCAN REPLY and try again.')}
+ }).then(stop=>{if(PADNET)PADNET.stop=stop}).catch(e=>padUi(e.message));
 }
 function openPadCode(){
  let ov=$('pcOv');
  if(!ov){
   const cs=document.createElement('style');
-  cs.textContent='#pcOv{position:fixed;inset:0;z-index:260;display:none;align-items:center;justify-content:center;background:rgba(3,6,14,.9);font-family:Arial,sans-serif;color:#fff;padding:10px;overflow:auto}'+
-   '#pcOv .pcBox{width:min(560px,96vw);max-height:96vh;overflow:auto;background:linear-gradient(160deg,#13264d,#070d1f);border:2px solid #2a7bff;border-radius:14px;padding:16px;text-align:center}'+
-   '#pcOv h3{font:900 italic 20px Arial;letter-spacing:2px;margin:0 0 6px}'+
-   '#pcOv .pcHow{font-size:13px;color:#b9d7ff;line-height:1.5;margin:8px 0 4px}'+
-   '#pcOv textarea{width:100%;height:70px;font:11px monospace;background:#050912;color:#cfe0ff;border:2px solid #22345e;border-radius:8px;padding:6px;resize:none}'+
-   '#pcOv #pcSt{font-size:14px;color:#b9d7ff;min-height:36px;line-height:1.5;margin-top:8px}'+
+  cs.textContent='#pcOv{position:fixed;inset:0;z-index:260;display:none;align-items:center;justify-content:center;background:rgba(3,6,14,.92);font-family:Arial,sans-serif;color:#fff;padding:10px}'+
+   '#pcOv .pcBox{width:min(520px,96vw);max-height:96vh;overflow:auto;background:linear-gradient(160deg,#13264d,#070d1f);border:2px solid #2a7bff;border-radius:14px;padding:16px;text-align:center}'+
+   '#pcOv h3{font:900 italic 22px Arial;letter-spacing:2px;margin:0 0 6px}'+
+   '#pcOv #pcQr{background:#fff;border-radius:10px;width:min(340px,80vw);margin:8px auto;padding:6px}'+
+   '#pcOv #pcQr svg{width:100%;height:auto;display:block}'+
+   '#pcOv .pcHow{font-size:13px;color:#b9d7ff;line-height:1.5;margin:6px 0}'+
+   '#pcOv #pcSt{font-size:14px;color:#b9d7ff;min-height:40px;line-height:1.5}'+
    '#pcOv .on{color:#4dff9a;font-weight:700}'+
-   '#pcOv .pcRow{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:8px}'+
-   '#pcOv button{font:900 italic 14px Arial;letter-spacing:1px;color:#fff;background:linear-gradient(180deg,#2a7bff,#0f3f9f);border:0;border-radius:10px;padding:11px 14px;cursor:pointer}'+
-   '#pcOv button.red{background:linear-gradient(180deg,#ff3b44,#9c0a12)}';
+   '#pcOv .pcRow{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:10px}'+
+   '#pcOv button{font:900 italic 14px Arial;letter-spacing:1px;color:#fff;background:linear-gradient(180deg,#2a7bff,#0f3f9f);border:0;border-radius:10px;padding:12px 14px;cursor:pointer}'+
+   '#pcOv button.red{background:linear-gradient(180deg,#ff3b44,#9c0a12)}'+
+   '#pcCamBox{display:none;position:fixed;inset:0;z-index:270;background:#000}'+
+   '#pcCam{width:100%;height:100%;object-fit:cover}'+
+   '#pcCamBox button{position:absolute;bottom:24px;left:50%;transform:translateX(-50%)}';
   document.head.appendChild(cs);
   ov=document.createElement('div');ov.id='pcOv';
   ov.innerHTML='<div class="pcBox"><h3>CODE CONNECT</h3>'+
-   '<div class="pcHow">On the controller phone, open <b>homerang954-del.github.io/RocketLocket/pad-linc.html</b></div>'+
-   '<div class="pcHow"><b>1.</b> Tap MAKE CODE, then COPY or SHARE it to the controller phone.</div>'+
-   '<textarea id="pcOut" readonly placeholder="Your code appears here"></textarea>'+
-   '<div class="pcRow"><button id="pcMake">MAKE CODE</button><button id="pcCopy">COPY</button><button id="pcShare">SHARE</button></div>'+
-   '<div class="pcHow"><b>2.</b> The controller phone sends back a REPLY code. Paste it here and tap CONNECT.</div>'+
-   '<textarea id="pcIn" placeholder="Paste the reply code here"></textarea>'+
-   '<div class="pcRow"><button id="pcConnect">CONNECT</button></div>'+
-   '<div id="pcSt">Not connected.</div>'+
-   '<div class="pcRow"><button class="red" id="pcStop">STOP</button><button id="pcClose">CLOSE</button></div></div>';
+   '<div class="pcHow">Show this code to the controller phone:</div>'+
+   '<div id="pcQr"></div>'+
+   '<div id="pcSt"></div>'+
+   '<div class="pcRow"><button id="pcScan">SCAN REPLY</button><button id="pcNew">NEW CODE</button><button class="red" id="pcStop">STOP</button><button id="pcClose">CLOSE</button></div></div>'+
+   '<div id="pcCamBox"><video id="pcCam" playsinline muted></video><button class="red" id="pcCancel">CANCEL</button></div>';
   document.body.appendChild(ov);
-  $('pcMake').onclick=async()=>{
-   $('pcOut').value='Making code...';
-   try{$('pcOut').value=await makeCode();padUi('Send the code to the controller phone, then paste its reply below.')}
-   catch(e){$('pcOut').value='';padUi('Could not make a code: '+e.message)}
-  };
-  $('pcCopy').onclick=()=>{if($('pcOut').value)copyText($('pcOut').value)};
-  $('pcShare').onclick=()=>{const t=$('pcOut').value;if(t&&navigator.share)navigator.share({text:t}).catch(()=>{});else if(t)copyText(t)};
-  $('pcConnect').onclick=async()=>{
-   const t=$('pcIn').value.trim();
-   if(!t){padUi('Paste the reply code first.');return}
-   try{await acceptReply(t);padUi('Connecting...')}
-   catch(e){padUi('That reply code did not work. Tap MAKE CODE and try again.')}
-  };
-  $('pcStop').onclick=()=>{stopPadLink();$('pcOut').value='';$('pcIn').value='';padUi('Stopped.')};
-  $('pcClose').onclick=()=>{ov.style.display='none'};
+  $('pcScan').onclick=()=>scanReply();
+  $('pcNew').onclick=()=>startCodeRoom();
+  $('pcCancel').onclick=()=>{if(PADNET&&PADNET.stop)PADNET.stop();else{$('pcCamBox').style.display='none'}};
+  $('pcStop').onclick=()=>{stopPadLink();padUi('Stopped. Tap NEW CODE to start again.')};
+  $('pcClose').onclick=()=>{if(PADNET&&PADNET.stop)PADNET.stop();ov.style.display='none'};
  }
  ov.style.display='flex';
  if(PADNET&&PADNET.linked)padUi('<span class="on">Controller connected.</span>');
+ else if(!PADNET||!PADNET.pc)startCodeRoom();
 }
 function pollGamepad(o){
  const gp=(navigator.getGamepads&&navigator.getGamepads()||[])[0];if(!gp)return;
