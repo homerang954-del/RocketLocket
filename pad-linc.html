@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Pad Link</title>
+<style>
+:root{--bg:#06080f;--card:#0d1426;--line:#22345e;--txt:#e8f0ff;--dim:#7d93bd;--red:#e4202c;--red2:#ff5a5a;--ok:#4dff9a;--blue:#2a7bff}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+html,body{margin:0;min-height:100%;background:radial-gradient(ellipse at 50% 0%,#17306a 0%,var(--bg) 60%);color:var(--txt);font-family:Arial,Helvetica,sans-serif}
+body{padding:14px;max-width:900px;margin:0 auto}
+h1{font:900 italic 24px Arial,sans-serif;letter-spacing:1px;margin:4px 0 2px}
+.sub{color:var(--dim);font-size:13px;margin-bottom:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+.card h2{font:900 italic 14px Arial,sans-serif;letter-spacing:2px;color:#9fc4ff;margin:0 0 10px}
+.status{font-size:14px;color:var(--dim);margin-top:6px}
+.status b{color:var(--txt)}
+.on{color:var(--ok)!important}
+.btn{font:900 italic 15px Arial,sans-serif;letter-spacing:1px;color:#fff;background:linear-gradient(180deg,#2a7bff,#0f3f9f);border:0;border-radius:10px;padding:14px 18px;cursor:pointer;margin:4px 6px 4px 0}
+.btn.red{background:linear-gradient(180deg,#ff3b44,#9c0a12)}
+input.code{font:900 22px monospace;letter-spacing:4px;text-transform:uppercase;width:170px;padding:10px;background:#0a1124;color:#fff;border:2px solid var(--line);border-radius:8px}
+.big{font:900 italic 42px monospace;letter-spacing:6px;color:#ffd24a;text-align:center;padding:10px 0}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+/* controller */
+#pad{position:relative;height:62vh;min-height:300px;margin-top:6px;user-select:none;-webkit-user-select:none}
+.body{position:absolute;inset:0;background:linear-gradient(180deg,#3a0a0e,#0d0d0f 45%,#040405);border-radius:24px 24px 60px 60px;opacity:.9;border-top:4px solid #ff2a2a;box-shadow:0 0 16px rgba(255,40,40,.45)}
+.stick{position:absolute;width:150px;height:150px;border-radius:50%;background:radial-gradient(circle at 50% 35%,#2b2b2e,#0a0a0b 72%);border:4px solid #d4141e;box-shadow:0 0 12px rgba(255,40,40,.45),inset 0 0 18px #000;animation:glow 2.6s ease-in-out infinite;touch-action:none}
+@keyframes glow{50%{box-shadow:0 0 24px rgba(255,40,40,.75),inset 0 0 18px #000}}
+.knob{position:absolute;left:50%;top:50%;width:62%;height:62%;margin:-31% 0 0 -31%;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff7070,#d1121c 55%,#5e0008);border:3px solid #111;box-shadow:0 6px 10px rgba(0,0,0,.6);pointer-events:none}
+#sL{left:4%;bottom:6%}#sR{right:4%;bottom:6%;width:120px;height:120px}
+.face{position:absolute;width:300px;height:300px;right:6%;top:22%}
+.fb{position:absolute;width:50px;height:50px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff5c5c,#c4101a 60%,#520006);border:3px solid #0b0b0b;display:flex;align-items:center;justify-content:center;font:900 italic 20px Arial;color:#fff;text-shadow:0 0 6px #000;opacity:.9;touch-action:none}
+.fb.on{transform:scale(.9);filter:brightness(1.6);box-shadow:0 0 22px #ff2a2a}
+.fb.s{width:50px;height:50px}
+#fY{left:125px;top:0}#fX{left:50px;top:70px}#fB{left:200px;top:70px}#fA{left:125px;top:140px}
+.stt{position:absolute;left:14px;top:10px;font:900 italic 12px monospace;color:#ffd0d0}
+/* receiver */
+.ring{position:relative;width:140px;height:140px;border-radius:50%;background:radial-gradient(circle at 50% 40%,#1a2750,#070b16 75%);border:3px solid var(--red);margin:0 auto}
+.rk{position:absolute;left:50%;top:50%;width:50px;height:50px;margin:-25px 0 0 -25px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff7070,#d1121c 55%,#5e0008);border:2px solid #111;transition:transform .03s linear}
+.rb{display:inline-block;min-width:74px;text-align:center;margin:4px;padding:10px 6px;border-radius:8px;background:#0a1124;border:1px solid var(--line);font:900 italic 14px Arial;color:var(--dim)}
+.rb.on{background:var(--red);color:#fff;border-color:var(--red2)}
+.log{font:12px/1.5 monospace;color:#b9d0ff;background:#050912;border-radius:8px;padding:8px;height:120px;overflow:auto;white-space:pre-wrap}
+.hint{font-size:12px;color:var(--dim);line-height:1.5;margin-top:8px}
+.hidden{display:none!important}
+
+textarea{width:100%;height:80px;font:12px monospace;background:#050912;color:#cfe0ff;border:2px solid var(--line);border-radius:8px;padding:8px;resize:none}
+.pcBtn{font:900 italic 14px Arial,sans-serif;letter-spacing:1px;color:#fff;background:linear-gradient(180deg,#2a7bff,#0f3f9f);border:0;border-radius:10px;padding:12px 16px;cursor:pointer;margin:4px 6px 4px 0}
+.pcBtn.red{background:linear-gradient(180deg,#ff3b44,#9c0a12)}
+.lbl{font-size:13px;color:var(--dim);margin:8px 0 4px}
+</style>
+</head>
+<body>
+<h1>PAD LINK</h1>
+<div class="sub">Turns this phone into a controller for the game on another phone. No server needed: you copy two short codes between the phones (or share them).</div>
+
+<div class="card" id="stepA">
+  <h2>1. PASTE THE CODE FROM THE GAME PHONE</h2>
+  <div class="lbl">On the game phone: Options → Gamepad → Code connect → MAKE CODE, then send the code here.</div>
+  <textarea id="offerIn" placeholder="Paste the code here"></textarea>
+  <div><button class="pcBtn" id="makeReply">MAKE REPLY</button><button class="pcBtn" id="pasteBtn">PASTE</button></div>
+  <div class="status" id="aSt"></div>
+</div>
+
+<div class="card hidden" id="stepB">
+  <h2>2. SEND THE REPLY BACK</h2>
+  <div class="lbl">Copy this reply code and paste it into the game phone (CONNECT).</div>
+  <textarea id="replyOut" readonly></textarea>
+  <div><button class="pcBtn" id="copyReply">COPY</button><button class="pcBtn" id="shareReply">SHARE</button></div>
+  <div class="status" id="bSt"></div>
+</div>
+
+<div id="pad" class="hidden">
+  <div class="body"></div>
+  <div class="stt" id="stt">WAITING</div>
+  <div class="stick" id="sL"><div class="knob" id="kL"></div></div>
+  <div class="stick" id="sR"><div class="knob" id="kR"></div></div>
+  <div class="face">
+    <div class="fb" id="fY">Y</div><div class="fb" id="fX">X</div><div class="fb" id="fB">B</div><div class="fb" id="fA">A</div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const RTC_CFG={iceServers:[{urls:'stun:stun.l.google.com:19302'}]};
+  const $=id=>document.getElementById(id);
+  const pad={axes:[0,0,0,0],buttons:[0,0,0,0]};
+  let pc=null,dc=null,sendT=null;
+  const packSdp=d=>btoa(unescape(encodeURIComponent(JSON.stringify(d))));
+  const unpackSdp=t=>JSON.parse(decodeURIComponent(escape(atob(t.replace(/\s+/g,'')))));
+  function waitIce(p){return new Promise(res=>{if(p.iceGatheringState==='complete')return res();const done=()=>{if(p.iceGatheringState==='complete'){p.removeEventListener('icegatheringstatechange',done);res()}};p.addEventListener('icegatheringstatechange',done);setTimeout(res,3000)})}
+
+  function showPad(){
+    $('pad').classList.remove('hidden');
+    $('stepA').classList.add('hidden');$('stepB').classList.add('hidden');
+    $('stt').textContent='CONNECTED';
+    if(sendT)clearInterval(sendT);
+    sendT=setInterval(()=>{if(dc&&dc.readyState==='open')dc.send(JSON.stringify({axes:pad.axes.map(v=>+v.toFixed(3)),buttons:pad.buttons.slice()}))},33);
+  }
+  function attach(channel){
+    dc=channel;
+    dc.onopen=()=>showPad();
+    dc.onclose=()=>{if(sendT)clearInterval(sendT);$('stt').textContent='DISCONNECTED';$('pad').classList.add('hidden');$('stepA').classList.remove('hidden');$('aSt').textContent='The game phone disconnected. Make a new reply to reconnect.'};
+  }
+
+  $('makeReply').onclick=async()=>{
+    const t=$('offerIn').value.trim();
+    if(!t){$('aSt').textContent='Paste the code from the game phone first.';return}
+    $('aSt').textContent='Making reply...';
+    try{
+      if(pc)pc.close();
+      pc=new RTCPeerConnection(RTC_CFG);
+      pc.ondatachannel=e=>attach(e.channel);
+      await pc.setRemoteDescription(unpackSdp(t));
+      await pc.setLocalDescription(await pc.createAnswer());
+      await waitIce(pc);
+      $('replyOut').value=packSdp(pc.localDescription);
+      $('stepB').classList.remove('hidden');
+      $('bSt').textContent='Now copy this reply and paste it on the game phone.';
+      $('aSt').textContent='';
+    }catch(e){$('aSt').textContent='That code did not work. Make a new code on the game phone and try again.'}
+  };
+  $('pasteBtn').onclick=async()=>{try{$('offerIn').value=await navigator.clipboard.readText()}catch(e){$('aSt').textContent='Long-press the box and paste instead.'}};
+  $('copyReply').onclick=()=>{const t=$('replyOut').value;if(navigator.clipboard)navigator.clipboard.writeText(t).then(()=>$('bSt').textContent='Copied.',()=>{});else{$('replyOut').select();document.execCommand('copy')}};
+  $('shareReply').onclick=()=>{const t=$('replyOut').value;if(navigator.share)navigator.share({text:t}).catch(()=>{});else $('copyReply').click()};
+
+  // virtual pad: left stick drives, right stick rolls, A jump, B boost, X drift, Y ball cam
+  function stickBind(el,knob,ix,iy){
+    let pid=null,cx=0,cy=0,R=1;
+    const mv=e=>{if(e.pointerId!==pid)return;let dx=e.clientX-cx,dy=e.clientY-cy;const l=Math.hypot(dx,dy);if(l>R){dx*=R/l;dy*=R/l}
+      knob.style.transform='translate('+dx+'px,'+dy+'px)';pad.axes[ix]=dx/R;pad.axes[iy]=dy/R;};
+    el.addEventListener('pointerdown',e=>{e.preventDefault();pid=e.pointerId;try{el.setPointerCapture(pid)}catch(_){}
+      const r=el.getBoundingClientRect();cx=r.left+r.width/2;cy=r.top+r.height/2;R=r.width*.36;mv(e)});
+    el.addEventListener('pointermove',mv);
+    const up=e=>{if(e.pointerId!==pid)return;pid=null;knob.style.transform='translate(0,0)';pad.axes[ix]=0;pad.axes[iy]=0};
+    el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);el.addEventListener('lostpointercapture',up);
+  }
+  stickBind($('sL'),$('kL'),0,1);
+  stickBind($('sR'),$('kR'),2,3);
+  function btn(el,idx){
+    const on=e=>{e.preventDefault();pad.buttons[idx]=1;el.classList.add('on');try{el.setPointerCapture(e.pointerId)}catch(_){}};
+    const off=()=>{pad.buttons[idx]=0;el.classList.remove('on')};
+    el.addEventListener('pointerdown',on);el.addEventListener('pointerup',off);el.addEventListener('pointercancel',off);el.addEventListener('lostpointercapture',off);
+  }
+  btn($('fA'),0);btn($('fB'),1);btn($('fX'),2);btn($('fY'),3);
+})();
+</script>
+</body>
+</html>
